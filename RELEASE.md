@@ -33,6 +33,10 @@ It should look like:
 Bump version
 ------------
 
+Releases are made by GitHub Actions when a change to [TAG](TAG) is merged into the `main` branch.
+The version comes only from this file. The `vX.Y.Z` git tag is created by the release for reference and is
+not used to decide anything, so do not push it by hand.
+
 1. Determine a new version number. Then set `VERSION` variable.
 
     ```console
@@ -51,7 +55,13 @@ Bump version
 
 3. Edit `CHANGELOG.md` for the new version ([example][]).
 4. Edit `README.md` for the new version ([readme-example][]) if needed.
-5. Commit the change and push it.
+5. Write the new version to `TAG`.
+
+    ```console
+    $ echo $VERSION > TAG
+    ```
+
+6. Commit the change and push it.
 
     ```console
     $ git commit -a -m "Bump version to $VERSION"
@@ -59,27 +69,27 @@ Bump version
     $ gh pr create -f
     ```
 
-6. Merge this branch.
-7. Add a git tag to the main HEAD, then push it.
+7. Merge this branch.
 
-    ```console
-    # Set VERSION again.
-    $ VERSION=x.y.z
-    $ echo $VERSION
+When the change reaches `main`, the [release workflow](.github/workflows/release.yaml) first checks with
+[hack/release-check](hack/release-check/main.go) whether `ghcr.io/cybozu-go/contour-plus:<TAG>` is already
+published, and releases only if it is not, so a published image tag is never pushed again. If the check
+cannot tell, the workflow fails. The release tests and builds the container image, pushes it as `<TAG>`,
+signs it with [cosign][] (keyless), pushes it as `latest`, and creates a GitHub release, which creates the
+`vX.Y.Z` tag on the merge commit.
 
-    $ git checkout main
-    $ git pull
-    $ git tag -a -m "Release v$VERSION" "v$VERSION"
+If a release job fails, "Re-run failed jobs" runs it again with the earlier check, so it pushes the same
+version again. "Re-run all jobs" checks again and skips a version that was already pushed.
 
-    # Make sure the release tag exists.
-    $ git tag -ln | grep $VERSION
+You can check the signature of an image with:
 
-    $ git push origin "v$VERSION"
-    ```
-
-GitHub actions will build and push artifacts such as container images and
-create a new GitHub release.
+```console
+$ cosign verify ghcr.io/cybozu-go/contour-plus:$VERSION \
+    --certificate-identity https://github.com/cybozu-go/contour-plus/.github/workflows/release.yaml@refs/heads/main \
+    --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
 
 [semver]: https://semver.org/spec/v2.0.0.html
 [example]: https://github.com/cybozu-go/etcdpasswd/commit/77d95384ac6c97e7f48281eaf23cb94f68867f79
 [readme-example]: https://github.com/cybozu-go/contour-plus/commit/858163c5bee47fbf9f5fe2f2a28c7b997e23d7da
+[cosign]: https://docs.sigstore.dev/cosign/signing/overview/
