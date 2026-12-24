@@ -81,6 +81,9 @@ signs it with [cosign][] (keyless), pushes it as `latest`, and creates a GitHub 
 If a release job fails, "Re-run failed jobs" runs it again with the earlier check, so it pushes the same
 version again. "Re-run all jobs" checks again and skips a version that was already pushed.
 
+Do not push the `vX.Y.Z` tag by hand. If it already exists at another commit, the GitHub release fails
+after the image is pushed. Delete the tag and use "Re-run failed jobs".
+
 You can check the signature of an image with cosign v3 or later, without logging in.
 cosign v2 does not find signatures made by cosign v3, which the release workflow uses:
 
